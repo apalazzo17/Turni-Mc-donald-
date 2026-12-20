@@ -156,7 +156,7 @@ const SEED={"2026-12-28": {"start": "2026-12-28", "people": [{"n": "ALEXANDRU", 
 let weeks=ls.get('weeks')||SEED, me=ls.get('me')||'CASTELLANA', onlySec=ls.get('onlySec')||false;
 const now=new Date();let ym=[now.getFullYear(),now.getMonth()];let sel=iso(now);
 let idx={},cfg=Object.assign({prov:'gemini',tok:'',mdl:''},ls.get('cfg')||{});if(cfg.prov==='github')cfg={prov:'gemini',tok:'',mdl:''};
-const DEF={github:'openai/gpt-4.1',gemini:'gemini-2.5-flash',anthropic:'claude-sonnet-4-5'};
+const DEF={github:'openai/gpt-4.1',gemini:'automatico',anthropic:'claude-sonnet-4-5'};
 const HELP={github:'Gratis: su github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. In "Permissions" aggiungi "Models" (sola lettura). Copia il token qui.',gemini:'Gratis: vai su aistudio.google.com/apikey con il tuo account Google, premi "Create API key" e incolla qui la chiave (inizia con AIza).',anthropic:'Chiave da console.anthropic.com → API Keys (a pagamento, circa 1–2 centesimi a foto).'};
 
 function buildIdx(){idx={};for(const w of Object.values(weeks)){if(!w||!w.start||!w.people)continue;const s=pIso(w.start);w.people.forEach(p=>(p.d||[]).forEach((v,i)=>{const k=iso(addD(s,i));(idx[k]=idx[k]||[]).push({n:norm(p.n),s:p.s||'',v:v||''})}))}}
@@ -270,10 +270,16 @@ async function askAI(blob){
     return parseJSON(j.choices?.[0]?.message?.content);
   }
   if(cfg.prov==='gemini'){
-    res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.tok},
-      body:JSON.stringify({contents:[{parts:[{text:PROMPT},{inline_data:{mime_type:'image/jpeg',data}}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}})});
-    j=await res.json().catch(()=>({}));if(!res.ok)throw new Error(j.error?.message||('Gemini '+res.status));
-    return parseJSON(j.candidates?.[0]?.content?.parts?.map(p=>p.text).join(''));
+    const list=[...new Set([cfg.mdl,'gemini-3.5-flash','gemini-flash-latest','gemini-3.5-flash-lite','gemini-flash-lite-latest'].filter(Boolean))];let last='';
+    for(const mm of list){
+      res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mm)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.tok},
+        body:JSON.stringify({contents:[{parts:[{text:PROMPT},{inline_data:{mime_type:'image/jpeg',data}}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}})});
+      j=await res.json().catch(()=>({}));
+      if(res.ok){if(!cfg.mdl){cfg.mdl=mm;ls.set('cfg',cfg)}return parseJSON(j.candidates?.[0]?.content?.parts?.map(p=>p.text).join(''))}
+      last=j.error?.message||('Gemini '+res.status);
+      if(!(res.status===404||/no longer available|not found|not supported/i.test(last)))break;
+    }
+    throw new Error(last);
   }
   res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':cfg.tok,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'},
     body:JSON.stringify({model:m,max_tokens:8000,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data}},{type:'text',text:PROMPT}]}]})});
