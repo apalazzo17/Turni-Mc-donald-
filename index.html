@@ -97,10 +97,11 @@ main{background:var(--bg);border-radius:34px 34px 0 0;min-height:80vh;padding-bo
     <label class="btn" for="cam">📷 Fotografa / carica foglio turni</label>
     <input id="cam" type="file" accept="image/*" multiple hidden>
     <button class="btn alt" id="goto">Oggi</button>
+    <button class="btn alt" id="helpBtn">Come avere la chiave</button>
     <button class="btn alt" id="share">Condividi turni</button>
     <label class="btn alt" for="imp2">Importa turni</label><input id="imp2" type="file" accept=".json,application/json" hidden>
   </div>
-  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 14</b><br>Non hai la chiave? Fatti mandare i turni da un collega con «Condividi turni» e aprili con «Importa turni».</p>
+  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 15</b><br>Non hai la chiave? Fatti mandare i turni da un collega con «Condividi turni» e aprili con «Importa turni».</p>
 
 <style>
 #set{margin:18px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:none}
@@ -129,6 +130,7 @@ main{background:var(--bg);border-radius:34px 34px 0 0;min-height:80vh;padding-bo
     <div class="row">
       <button class="btn" id="saveSet">Salva</button>
       <button class="btn alt" id="testKey">Prova chiave</button>
+      <button class="btn alt" id="helpBtn2">Istruzioni chiave</button>
       <button class="btn alt" id="exp">Esporta backup</button>
       <label class="btn alt" for="imp">Importa backup</label><input id="imp" type="file" accept=".json,application/json" hidden>
     </div>
@@ -152,6 +154,39 @@ details{margin-top:14px}summary{min-height:44px;display:flex;align-items:center;
 </style>
   <section id="day"></section>
 </div></main>
+
+<style>
+#guide{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:none;overflow:auto;padding:calc(20px + env(safe-area-inset-top)) 12px 40px}
+#guide.on{display:block}
+#guide .card{background:var(--card);color:var(--ink);max-width:620px;margin:auto;border-radius:22px;padding:20px 18px}
+#guide h2{margin:0 0 6px;font-size:26px}
+#guide ol{padding-left:0;list-style:none;counter-reset:s;margin:14px 0}
+#guide li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:start;padding:12px 0;border-top:1px solid var(--line);font-size:18px;line-height:1.4}
+#guide li::before{content:counter(s);width:40px;height:40px;border-radius:20px;background:var(--top,#2196f3);color:#fff;font-weight:800;display:grid;place-items:center;font-size:20px}
+#guide b{font-weight:800}
+#guide .big{display:flex;width:100%;justify-content:center;font-size:19px;min-height:56px;margin:6px 0;text-decoration:none}
+#guide .green{background:#2e7d32}
+#guide .note{background:light-dark(#fff8e1,#3a3320);border-radius:14px;padding:12px 14px;font-size:16px;margin-top:10px}
+#pasteRes{font-weight:800;font-size:18px;text-align:center;min-height:26px}
+</style>
+<div id="guide" role="dialog" aria-modal="true" aria-labelledby="helpT"><div class="card">
+  <h2 id="helpT">Come avere la chiave (gratis)</h2>
+  <p style="margin:0">Serve solo a chi vuole <b>leggere le foto</b> del foglio. Ci vogliono 2 minuti. <b>Non serve la carta di credito.</b></p>
+  <ol>
+    <li><div>Premi il pulsante verde qui sotto. Si apre una pagina di Google.<a class="btn big green" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Apri la pagina di Google</a></div></li>
+    <li><div>Se ti chiede di accedere, entra con il tuo <b>account Gmail</b>.</div></li>
+    <li><div>Se compare una finestra con delle condizioni, metti la spunta nelle caselle e premi <b>Accetto</b> o <b>Continua</b>.</div></li>
+    <li><div>Premi il pulsante <b>Create API key</b> (o <b>Crea chiave API</b>). Se ti chiede un progetto, scegli <b>Create API key in new project</b> (o "nuovo progetto").</div></li>
+    <li><div>Compare un codice lungo che <b>inizia con AIza</b>. Premi l'icona <b>copia</b> accanto al codice (due quadratini) oppure tienilo premuto e scegli <b>Copia</b>.</div></li>
+    <li><div>Torna in questa app: scorri dal basso verso l'alto e scegli <b>Turni</b>.</div></li>
+    <li><div>Premi il pulsante blu qui sotto. Se l'iPhone chiede il permesso, premi <b>Consenti incolla</b>.<button class="btn big" id="pasteKey">Incolla la chiave</button><div id="pasteRes" role="status"></div></div></li>
+  </ol>
+  <div class="note"><b>Fatto!</b> Se vedi <b>«Chiave OK ✓»</b> hai finito: chiudi questa finestra e premi <b>Fotografa / carica foglio turni</b>.<br><br>
+  <b>Se dice "chiave non valida"</b>: torna al punto 5 e copia di nuovo il codice, tutto intero.<br>
+  <b>Non dare la chiave a nessuno</b> e non mandarla nei gruppi.<br>
+  <b>Non vuoi la chiave?</b> Fatti mandare i turni da un collega con «Condividi turni» e aprili con «Importa turni».</div>
+  <button class="btn alt big" id="helpClose">Chiudi</button>
+</div></div>
 
 <script>
 {
@@ -261,7 +296,7 @@ Rispondi SOLO con JSON compatto, senza testo prima o dopo:
 
 let tick=null,t0=0,got=0,thk=0,tlab='';
 function prog(n,t){got=n;thk=t||0}
-function startTimer(l){tlab=l;t0=Date.now();got=0;thk=0;clearInterval(tick);tick=setInterval(()=>status(tlab+' '+Math.round((Date.now()-t0)/1000)+' s'+(got?' · ricevo i turni ('+got+' caratteri)':thk?' · Gemini sta ragionando…':' · Gemini sta leggendo la tabella')),1000)}
+function startTimer(l){tlab=l;t0=Date.now();got=0;thk=0;clearInterval(tick);tick=setInterval(()=>status('Tieni l\'app aperta finché finisce. '+tlab+' '+Math.round((Date.now()-t0)/1000)+' s'+(got?' · ricevo i turni ('+got+' caratteri)':thk?' · Gemini sta ragionando…':' · Gemini sta leggendo la tabella')),1000)}
 function stopTimer(){clearInterval(tick);tick=null}
 async function strips(file){
   const url=URL.createObjectURL(file);
@@ -329,15 +364,19 @@ async function askAI(blob,prompt=PROMPT){
   if(cfg.prov==='gemini'){
     const call=async(mm,tc)=>{
       const gc={temperature:0,responseMimeType:'application/json'};if(tc)gc.thinkingConfig=tc;
-      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mm)+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.tok},
+      const ac=new AbortController();let idle;const kick=()=>{clearTimeout(idle);idle=setTimeout(()=>ac.abort(),90000)};kick();const hard=setTimeout(()=>ac.abort(),240000);
+      try{
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mm)+':streamGenerateContent?alt=sse',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.tok},
         body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data}}]}],generationConfig:gc})});
       if(!r.ok){const e=await r.json().catch(()=>({}));const er=new Error(e.error?.message||('Gemini '+r.status));er.status=r.status;throw er}
       const rd=r.body.getReader(),dec=new TextDecoder();let buf='',txt='',th=0;
       for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
         let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
           if(line.startsWith('data:')){try{const c=JSON.parse(line.slice(5));for(const p of c.candidates?.[0]?.content?.parts||[]){if(p.thought)th+=(p.text||'').length;else txt+=p.text||''}}catch{}}}
-        prog(txt.length,th)}
+        kick();prog(txt.length,th)}
       return parseJSON(txt);
+      }catch(e){if(e.name==='AbortError'){const er=new Error('Gemini non risponde (tempo scaduto)');er.status=504;throw er}throw e}
+      finally{clearTimeout(idle);clearTimeout(hard)}
     };
     const models=[...new Set([cfg.mdl,'gemini-3.5-flash','gemini-flash-latest','gemini-3.5-flash-lite','gemini-flash-lite-latest'].filter(Boolean))];
     const lite=['gemini-3.5-flash-lite','gemini-flash-lite-latest'];
@@ -399,6 +438,19 @@ async function importFile(f){try{const j=JSON.parse(await f.text());if(!j.weeks)
   status(`Importate ${n} settimane di turni ✓ Scegli il tuo nome in alto a sinistra.`)}catch{status('File non valido: deve essere un file di turni o un backup.',1)}}
 $('share').addEventListener('click',shareWeeks);
 $('imp2').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)});
+
+function openHelp(){$('guide').classList.add('on');$('pasteRes').textContent=''}
+$('helpBtn').addEventListener('click',openHelp);$('helpBtn2').addEventListener('click',openHelp);
+$('helpClose').addEventListener('click',()=>$('guide').classList.remove('on'));
+$('guide').addEventListener('click',e=>{if(e.target.id==='guide')$('guide').classList.remove('on')});
+async function checkKey(k){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=5',{headers:{'x-goog-api-key':k}});return r.ok}
+$('pasteKey').addEventListener('click',async()=>{const o=$('pasteRes');let t='';
+  try{t=await navigator.clipboard.readText()}catch{o.textContent='Non riesco a incollare da solo: apri ⚙︎ in alto e incolla la chiave nel campo «Token / chiave API».';return}
+  t=(t||'').replace(/\s+/g,'');const m=t.match(/AIza[0-9A-Za-z_\-]{20,}/);
+  if(!m){o.textContent='Negli appunti non c\'è una chiave che inizia con AIza. Rifai il punto 5.';return}
+  o.textContent='Controllo la chiave…';
+  try{if(await checkKey(m[0])){cfg.prov='gemini';cfg.tok=m[0];ls.set('cfg',cfg);o.textContent='Chiave OK ✓ Ora chiudi e fotografa il foglio.'}else o.textContent='Chiave non valida ✗ Rifai il punto 5 copiando tutto il codice.'}
+  catch{o.textContent='Non c\'è connessione: riprova tra poco.'}});
 
 $('cam').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length)readFiles(f)});
 $('who').addEventListener('change',e=>{me=e.target.value;ls.set('me',me);render()});
