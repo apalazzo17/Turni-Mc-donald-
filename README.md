@@ -9,6 +9,6 @@ Web app per leggere il foglio turni da foto, vedere i propri turni nel calendari
 4. Dopo 1–2 minuti l'app è su https://TUO-NOME.github.io/turni/
 5. Sul telefono: apri il link → Condividi → "Aggiungi alla schermata Home".
 
-## Token per leggere le foto (gratis)
-github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token → Permissions: "Models" (Read-only). Incollalo nell'app in ⚙︎.
+## Chiave per leggere le foto (gratis)
+Vai su aistudio.google.com/apikey con il tuo account Google → Create API key. Incollala nell'app in ⚙︎ (Google Gemini).
 I dati restano solo sul telefono: usa "Esporta backup" ogni tanto.
