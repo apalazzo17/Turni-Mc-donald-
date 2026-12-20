@@ -98,7 +98,7 @@ main{background:var(--bg);border-radius:34px 34px 0 0;min-height:80vh;padding-bo
     <input id="cam" type="file" accept="image/*" multiple hidden>
     <button class="btn alt" id="goto">Oggi</button>
   </div>
-  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 12</b></p>
+  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 13</b></p>
 
 <style>
 #set{margin:18px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:none}
@@ -380,8 +380,8 @@ $('testKey').addEventListener('click',async()=>{const k=$('keyst');if(!cfg.tok){
   }catch(e){k.textContent='Errore di connessione: '+(e.message||e)}});
 $('prov').addEventListener('change',e=>{cfg.prov=e.target.value;cfg.mdl='';fillSet();$('tok').value=''});
 $('saveSet').addEventListener('click',()=>{cfg={prov:$('prov').value,tok:$('tok').value.replace(/\s+/g,''),mdl:$('mdl').value.trim()};ls.set('cfg',cfg);openSet(false);status('Impostazioni salvate.')});
-$('exp').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({weeks,me},null,1)],{type:'application/json'}));a.download='turni-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)});
-$('imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j.weeks)throw 0;weeks={...weeks,...j.weeks};ls.set('weeks',weeks);render();status('Backup importato.')}catch{status('File di backup non valido.',1)}});
+$('exp').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({weeks,me,cfg},null,1)],{type:'application/json'}));a.download='turni-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)});
+$('imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j.weeks)throw 0;weeks={...weeks,...j.weeks};ls.set('weeks',weeks);if(j.cfg&&j.cfg.tok&&!cfg.tok){cfg=j.cfg;ls.set('cfg',cfg);fillSet()}if(j.me){me=j.me;ls.set('me',me)}render();status('Backup importato.')}catch{status('File di backup non valido.',1)}});
 
 $('cam').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length)readFiles(f)});
 $('who').addEventListener('change',e=>{me=e.target.value;ls.set('me',me);render()});
@@ -428,6 +428,7 @@ function applyTheme(){
   tick();clearInterval(window.__cd);window.__cd=setInterval(tick,1000);
 }
 applyTheme();
+try{navigator.storage?.persist?.()}catch{}
 
 render();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
