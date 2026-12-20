@@ -108,9 +108,11 @@ main{background:var(--bg);border-radius:34px 34px 0 0;min-height:80vh;padding-bo
     <p id="help"></p>
     <label for="mdl">Modello</label>
     <input id="mdl" autocomplete="off">
+    <p id="keyst" style="font-weight:700;color:var(--ink)"></p>
     <p>La chiave resta solo su questo telefono e viene inviata solo al servizio scelto.</p>
     <div class="row">
       <button class="btn" id="saveSet">Salva</button>
+      <button class="btn alt" id="testKey">Prova chiave</button>
       <button class="btn alt" id="exp">Esporta backup</button>
       <label class="btn alt" for="imp">Importa backup</label><input id="imp" type="file" accept=".json,application/json" hidden>
     </div>
@@ -298,11 +300,22 @@ async function askAI(blob){
   j=await res.json().catch(()=>({}));if(!res.ok)throw new Error(j.error?.message||('Anthropic '+res.status));
   return parseJSON(j.content?.map(c=>c.text||'').join(''));
 }
-function fillSet(){$('prov').value=cfg.prov;$('tok').value=cfg.tok;$('mdl').value=cfg.mdl;$('mdl').placeholder=DEF[cfg.prov];$('tok').placeholder=cfg.prov==='gemini'?'AIza…':'chiave API';$('help').textContent=HELP[cfg.prov]}
+function keyInfo(){const t=cfg.tok;$('keyst').textContent=t?('Chiave salvata ✓ ('+t.slice(0,4)+'…'+t.slice(-4)+', '+t.length+' caratteri)'):'Nessuna chiave salvata'}
+function fillSet(){keyInfo();$('prov').value=cfg.prov;$('tok').value=cfg.tok;$('mdl').value=cfg.mdl;$('mdl').placeholder=DEF[cfg.prov];$('tok').placeholder=cfg.prov==='gemini'?'AIza…':'chiave API';$('help').textContent=HELP[cfg.prov]}
 function openSet(on){const x=$('set');x.classList.toggle('on',on??!x.classList.contains('on'));if(x.classList.contains('on')){fillSet();x.scrollIntoView({behavior:'smooth'})}}
 $('gear').addEventListener('click',()=>openSet());
+$('tok').addEventListener('input',e=>{cfg.tok=e.target.value.replace(/\s+/g,'');ls.set('cfg',cfg);keyInfo()});
+$('testKey').addEventListener('click',async()=>{const k=$('keyst');if(!cfg.tok){k.textContent='Nessuna chiave salvata: incollala nel campo sopra.';return}
+  k.textContent='Provo la chiave…';
+  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':cfg.tok}});const j=await r.json().catch(()=>({}));
+    if(!r.ok){k.textContent='Errore chiave: '+(j.error?.message||r.status);return}
+    const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/','')).filter(n=>/gemini/.test(n)&&!/embed|tts|image|live|audio/.test(n));
+    const pick=['gemini-3.5-flash','gemini-flash-latest','gemini-3.5-flash-lite','gemini-flash-lite-latest'].find(x=>ms.includes(x))||ms.find(n=>/flash/.test(n)&&!/lite/.test(n))||ms[0];
+    if(pick&&!cfg.mdl){cfg.mdl=pick;ls.set('cfg',cfg);$('mdl').value=pick}
+    k.textContent='Chiave OK ✓ Modello: '+(cfg.mdl||pick||'nessuno')+'. Modelli disponibili: '+ms.slice(0,8).join(', ');
+  }catch(e){k.textContent='Errore di connessione: '+(e.message||e)}});
 $('prov').addEventListener('change',e=>{cfg.prov=e.target.value;cfg.mdl='';fillSet();$('tok').value=''});
-$('saveSet').addEventListener('click',()=>{cfg={prov:$('prov').value,tok:$('tok').value.trim(),mdl:$('mdl').value.trim()};ls.set('cfg',cfg);openSet(false);status('Impostazioni salvate.')});
+$('saveSet').addEventListener('click',()=>{cfg={prov:$('prov').value,tok:$('tok').value.replace(/\s+/g,''),mdl:$('mdl').value.trim()};ls.set('cfg',cfg);openSet(false);status('Impostazioni salvate.')});
 $('exp').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({weeks,me},null,1)],{type:'application/json'}));a.download='turni-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)});
 $('imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j.weeks)throw 0;weeks={...weeks,...j.weeks};ls.set('weeks',weeks);render();status('Backup importato.')}catch{status('File di backup non valido.',1)}});
 
