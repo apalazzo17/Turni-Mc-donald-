@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><body><pre id="o">running...</pre><script>
+const T=[
+ ['github+headers','https://models.github.ai/inference/chat/completions',{'Authorization':'Bearer x','Content-Type':'application/json','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}],
+ ['github min','https://models.github.ai/inference/chat/completions',{'Authorization':'Bearer x','Content-Type':'application/json'}],
+ ['azure','https://models.inference.ai.azure.com/chat/completions',{'Authorization':'Bearer x','Content-Type':'application/json'}],
+ ['gemini','https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{'x-goog-api-key':'x','Content-Type':'application/json'}]];
+(async()=>{let s='';for(const[n,u,h]of T){try{const r=await fetch(u,{method:'POST',headers:h,body:JSON.stringify({model:'openai/gpt-4.1',messages:[{role:'user',content:'hi'}]})});s+=n+': HTTP '+r.status+'\n'}catch(e){s+=n+': BLOCKED '+e.message+'\n'}}document.getElementById('o').textContent=s})();
+</script></body></html>
