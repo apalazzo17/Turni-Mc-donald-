@@ -97,8 +97,10 @@ main{background:var(--bg);border-radius:34px 34px 0 0;min-height:80vh;padding-bo
     <label class="btn" for="cam">📷 Fotografa / carica foglio turni</label>
     <input id="cam" type="file" accept="image/*" multiple hidden>
     <button class="btn alt" id="goto">Oggi</button>
+    <button class="btn alt" id="share">Condividi turni</button>
+    <label class="btn alt" for="imp2">Importa turni</label><input id="imp2" type="file" accept=".json,application/json" hidden>
   </div>
-  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 13</b></p>
+  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 14</b><br>Non hai la chiave? Fatti mandare i turni da un collega con «Condividi turni» e aprili con «Importa turni».</p>
 
 <style>
 #set{margin:18px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:none}
@@ -279,7 +281,7 @@ function snapName(n){n=norm(n);const known=new Set();Object.values(weeks).forEac
   return best&&bd<=Math.max(1,Math.floor(Math.min(n.length,best.length)*0.3))?best:n}
 const toPeople=(r,k)=>(r?.people||[]).filter(p=>p&&p.name).map(p=>({n:snapName(p.name),s:p.section||'',d:Array.from({length:7},(_,j)=>fix(p.days?.[j])),tot:p.tot,k}));
 async function readFiles(files){
-  if(!cfg.tok){status('Per leggere le foto inserisci prima la chiave nelle impostazioni (⚙︎ in alto).',1);openSet(true);return}
+  if(!cfg.tok){status('Per leggere le foto serve una chiave Gemini gratuita (⚙︎ in alto). Se non ce l\'hai, chiedi a un collega di mandarti i turni con «Condividi turni» e aprili con «Importa turni».',1);openSet(true);return}
   let i=0;
   for(const f of files){i++;
     try{
@@ -382,6 +384,21 @@ $('prov').addEventListener('change',e=>{cfg.prov=e.target.value;cfg.mdl='';fillS
 $('saveSet').addEventListener('click',()=>{cfg={prov:$('prov').value,tok:$('tok').value.replace(/\s+/g,''),mdl:$('mdl').value.trim()};ls.set('cfg',cfg);openSet(false);status('Impostazioni salvate.')});
 $('exp').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({weeks,me,cfg},null,1)],{type:'application/json'}));a.download='turni-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)});
 $('imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j.weeks)throw 0;weeks={...weeks,...j.weeks};ls.set('weeks',weeks);if(j.cfg&&j.cfg.tok&&!cfg.tok){cfg=j.cfg;ls.set('cfg',cfg);fillSet()}if(j.me){me=j.me;ls.set('me',me)}render();status('Backup importato.')}catch{status('File di backup non valido.',1)}});
+
+async function shareWeeks(){
+  const ks=Object.keys(weeks).sort();if(!ks.length){status('Non ci sono turni da condividere.',1);return}
+  const data=JSON.stringify({tipo:'turni',weeks},null,0);const last=ks[ks.length-1];
+  const name='turni-dal-'+last+'.json';const file=new File([data],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Turni',text:'Turni della settimana: aprili nell\'app Turni con «Importa turni». App: '+location.href.split('#')[0]});status('Turni condivisi.');return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);status('File dei turni scaricato: mandalo ai colleghi.');
+}
+async function importFile(f){try{const j=JSON.parse(await f.text());if(!j.weeks)throw 0;
+  const n=Object.keys(j.weeks).length;weeks={...weeks,...j.weeks};ls.set('weeks',weeks);
+  if(j.cfg&&j.cfg.tok&&!cfg.tok){cfg=j.cfg;ls.set('cfg',cfg)}
+  const ks=Object.keys(j.weeks).sort(),ws=pIso(ks[ks.length-1]);ym=[ws.getFullYear(),ws.getMonth()];sel=ks[ks.length-1];render();
+  status(`Importate ${n} settimane di turni ✓ Scegli il tuo nome in alto a sinistra.`)}catch{status('File non valido: deve essere un file di turni o un backup.',1)}}
+$('share').addEventListener('click',shareWeeks);
+$('imp2').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)});
 
 $('cam').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length)readFiles(f)});
 $('who').addEventListener('change',e=>{me=e.target.value;ls.set('me',me);render()});
