@@ -99,9 +99,9 @@ main{background:var(--bg);border-radius:34px 34px 0 0;min-height:80vh;padding-bo
     <button class="btn alt" id="goto">Oggi</button>
     <button class="btn alt" id="helpBtn">Come avere la chiave</button>
     <button class="btn alt" id="share">Condividi turni</button>
-    <label class="btn alt" for="imp2">Importa turni</label><input id="imp2" type="file" accept=".json,application/json" hidden>
+    <button class="btn alt" id="imp2">Importa turni</button>
   </div>
-  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 16</b><br>Non hai la chiave? Fatti mandare i turni da un collega con «Condividi turni» e aprili con «Importa turni».</p>
+  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 17</b><br>Non hai la chiave? Fatti mandare i turni da un collega con «Condividi turni»: copia il suo messaggio e qui premi «Importa turni».</p>
 
 <style>
 #set{margin:18px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:none}
@@ -425,20 +425,37 @@ $('saveSet').addEventListener('click',()=>{cfg={prov:$('prov').value,tok:$('tok'
 $('exp').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({weeks,me,cfg},null,1)],{type:'application/json'}));a.download='turni-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)});
 $('imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j.weeks)throw 0;weeks={...weeks,...j.weeks};ls.set('weeks',weeks);if(j.cfg&&j.cfg.tok&&!cfg.tok){cfg=j.cfg;ls.set('cfg',cfg);fillSet()}if(j.me){me=j.me;ls.set('me',me)}render();status('Backup importato.')}catch{status('File di backup non valido.',1)}});
 
+const b64u=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode(...u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const ub64=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+async function packWeeks(w){const raw=new TextEncoder().encode(JSON.stringify(w));
+  if(window.CompressionStream){const cs=new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'));return 'z'+b64u(new Uint8Array(await new Response(cs).arrayBuffer()))}
+  return 'p'+b64u(raw)}
+async function unpackWeeks(code){const k=code[0],u=ub64(code.slice(1));
+  if(k==='z'){const ds=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return JSON.parse(await new Response(ds).text())}
+  return JSON.parse(new TextDecoder().decode(u))}
+function findCode(t){const m=String(t||'').match(/#t=([zp][A-Za-z0-9_-]+)/)||String(t||'').match(/TURNI1:([zp][A-Za-z0-9_-]+)/);return m?m[1]:null}
 async function shareWeeks(){
   const ks=Object.keys(weeks).sort();if(!ks.length){status('Non ci sono turni da condividere.',1);return}
-  const data=JSON.stringify({tipo:'turni',weeks},null,0);const last=ks[ks.length-1];
-  const name='turni-dal-'+last+'.json';const file=new File([data],name,{type:'application/json'});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Turni',text:'Turni della settimana: aprili nell\'app Turni con «Importa turni». App: '+location.href.split('#')[0]});status('Turni condivisi.');return}}catch(e){if(e.name==='AbortError')return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);status('File dei turni scaricato: mandalo ai colleghi.');
+  const lim=iso(addD(new Date(),-14));let pick=ks.filter(k=>k>=lim);if(!pick.length)pick=[ks[ks.length-1]];
+  const w={};pick.forEach(k=>{w[k]={start:k,people:(weeks[k].people||[]).map(p=>({n:p.n,s:p.s,d:p.d}))}});
+  const code=await packWeeks(w);const url=location.href.split('#')[0]+'#t='+code;
+  const d=pIso(pick[0]);const msg=`Turni dal ${d.getDate()} ${MESI[d.getMonth()]} (${pick.length} settiman${pick.length>1?'e':'a'}).\nPer caricarli: tieni premuto questo messaggio, premi «Copia», apri l'app Turni e premi «Importa turni».\nNon hai l'app? Apri il link: ${url}`;
+  try{if(navigator.share){await navigator.share({text:msg});status('Turni condivisi ✓');return}}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(msg);status('Messaggio copiato ✓ Incollalo su WhatsApp.')}catch{status('Non riesco a condividere da qui.',1)}
 }
+async function importWeeks(w,label){const n=Object.keys(w).length;weeks={...weeks,...w};ls.set('weeks',weeks);
+  const ks=Object.keys(w).sort(),ws=pIso(ks[0]);ym=[ws.getFullYear(),ws.getMonth()];sel=ks[0];render();
+  status(`Importat${n>1?'e':'a'} ${n} settiman${n>1?'e':'a'} di turni ✓ Scegli il tuo nome in alto a sinistra.`+(label||''))}
 async function importFile(f){try{const j=JSON.parse(await f.text());if(!j.weeks)throw 0;
-  const n=Object.keys(j.weeks).length;weeks={...weeks,...j.weeks};ls.set('weeks',weeks);
-  if(j.cfg&&j.cfg.tok&&!cfg.tok){cfg=j.cfg;ls.set('cfg',cfg)}
-  const ks=Object.keys(j.weeks).sort(),ws=pIso(ks[ks.length-1]);ym=[ws.getFullYear(),ws.getMonth()];sel=ks[ks.length-1];render();
-  status(`Importate ${n} settimane di turni ✓ Scegli il tuo nome in alto a sinistra.`)}catch{status('File non valido: deve essere un file di turni o un backup.',1)}}
+  if(j.cfg&&j.cfg.tok&&!cfg.tok){cfg=j.cfg;ls.set('cfg',cfg)}if(j.me){me=j.me;ls.set('me',me)}
+  await importWeeks(j.weeks)}catch{status('File non valido: deve essere un file di turni o un backup.',1)}}
+async function importClipboard(){let t='';
+  try{t=await navigator.clipboard.readText()}catch{status('Non riesco a leggere gli appunti. Se l\'iPhone lo chiede, premi «Consenti incolla» e riprova.',1);return}
+  const c=findCode(t);if(!c){status('Negli appunti non ci sono turni. Su WhatsApp tieni premuto il messaggio dei turni, premi «Copia» e riprova.',1);return}
+  try{await importWeeks(await unpackWeeks(c))}catch{status('Il messaggio copiato è incompleto: copialo di nuovo tutto intero.',1)}}
+(async()=>{const c=findCode(location.hash);if(c){try{await importWeeks(await unpackWeeks(c),' Ora aggiungi l\'app alla Home: Condividi → «Aggiungi alla schermata Home».')}catch{}history.replaceState(null,'',location.pathname)}})();
 $('share').addEventListener('click',shareWeeks);
-$('imp2').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)});
+$('imp2').addEventListener('click',importClipboard);
 
 function openHelp(){$('guide').classList.add('on');$('pasteRes').textContent=''}
 $('helpBtn').addEventListener('click',openHelp);$('helpBtn2').addEventListener('click',openHelp);
