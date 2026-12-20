@@ -84,7 +84,7 @@ main{background:var(--bg);border-radius:34px 34px 0 0;min-height:80vh;padding-bo
     <input id="cam" type="file" accept="image/*" multiple hidden>
     <button class="btn alt" id="goto">Oggi</button>
   </div>
-  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 10</b></p>
+  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 11</b></p>
 
 <style>
 #set{margin:18px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:none}
@@ -327,16 +327,21 @@ async function askAI(blob,prompt=PROMPT){
     const lite=['gemini-3.5-flash-lite','gemini-flash-lite-latest'];
     const tcs=[{includeThoughts:true,thinkingLevel:'low'},{includeThoughts:true},null];
     let last=null,netFail=false;
+    const busy=e=>[429,500,502,503,504].includes(e.status)||/high demand|overloaded|unavailable|try again/i.test(String(e.message));
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
     for(const mm of models){
       if(netFail&&!lite.includes(mm))continue;
-      for(const tc of tcs){
-        try{const out=await call(mm,tc);if(!cfg.mdl){cfg.mdl=mm;ls.set('cfg',cfg)}return out}
+      let tries=0;
+      for(let ti=0;ti<tcs.length;ti++){const tc=tcs[ti];
+        try{const out=await call(mm,tc);return out}
         catch(e){last=e;const m=String(e.message);
           if(e.status===400&&/think/i.test(m))continue;
+          if(busy(e)&&tries<2){tries++;startTimer(`Gemini è occupato, riprovo tra ${tries*8} s (${tries}/2):`);await wait(tries*8000);startTimer('Riprovo:');ti--;continue}
           if(!e.status&&/load failed|failed to fetch|network/i.test(m)){netFail=true;startTimer('Riprovo con il modello veloce:');}
           break}
       }
-      if(last&&last.status&&!(last.status===404||/no longer available|not found|not supported/i.test(last.message)))break;
+      if(last&&last.status&&!(last.status===404||busy(last)||/no longer available|not found|not supported/i.test(last.message)))break;
+      if(last&&busy(last))startTimer('Provo un altro modello Gemini:');
     }
     throw last||new Error('nessun modello disponibile');
   }
