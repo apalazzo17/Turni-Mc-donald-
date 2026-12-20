@@ -101,7 +101,7 @@ main{background:var(--bg);border-radius:34px 34px 0 0;min-height:80vh;padding-bo
     <button class="btn alt" id="share">Condividi turni</button>
     <label class="btn alt" for="imp2">Importa turni</label><input id="imp2" type="file" accept=".json,application/json" hidden>
   </div>
-  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 15</b><br>Non hai la chiave? Fatti mandare i turni da un collega con «Condividi turni» e aprili con «Importa turni».</p>
+  <p class="small">Ogni foto viene letta in automatico: i turni di tutta la settimana vengono salvati sul telefono, così puoi cambiare nominativo e cercare scambi. Puoi caricare più foto della stessa settimana (es. foglio principale e foglio piccolo). <b>Versione 16</b><br>Non hai la chiave? Fatti mandare i turni da un collega con «Condividi turni» e aprili con «Importa turni».</p>
 
 <style>
 #set{margin:18px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:none}
@@ -294,9 +294,9 @@ Header in alto: "Orari per la settimana dal: GG/MM" -> data del lunedì.
 Rispondi SOLO con JSON compatto, senza testo prima o dopo:
 {"dal":"GG/MM","people":[{"name":"COGNOME senza suffisso","section":"banco|drive|gelati|mccafe","days":["HH:MM-HH:MM"|"R"|"PIR"|"" x7],"tot":"HH:MM"}]}`;
 
-let tick=null,t0=0,got=0,thk=0,tlab='';
+let tick=null,t0=0,got=0,thk=0,tlab='',note='',done=0,tot=0;
 function prog(n,t){got=n;thk=t||0}
-function startTimer(l){tlab=l;t0=Date.now();got=0;thk=0;clearInterval(tick);tick=setInterval(()=>status('Tieni l\'app aperta finché finisce. '+tlab+' '+Math.round((Date.now()-t0)/1000)+' s'+(got?' · ricevo i turni ('+got+' caratteri)':thk?' · Gemini sta ragionando…':' · Gemini sta leggendo la tabella')),1000)}
+function startTimer(l){tlab=l;t0=Date.now();got=0;thk=0;note='';clearInterval(tick);tick=setInterval(()=>status('Tieni l\'app aperta finché finisce. '+tlab+' '+Math.round((Date.now()-t0)/1000)+' s'+(tot>1?' · parti finite '+done+'/'+tot:'')+(note?' · '+note:got?' · ricevo i turni':thk?' · Gemini sta ragionando…':' · Gemini sta leggendo')),1000)}
 function stopTimer(){clearInterval(tick);tick=null}
 async function strips(file){
   const url=URL.createObjectURL(file);
@@ -321,23 +321,24 @@ async function readFiles(files){
   for(const f of files){i++;
     try{
       const parts=await strips(f),n=parts.length;let dal='',all=[];
-      for(let k=0;k<n;k++){
-        startTimer(`Foto ${i}/${files.length}, parte ${k+1} di ${n}:`);
+      startTimer(`Foto ${i}/${files.length}:`);done=0;tot=n;
+      const res=await Promise.all(parts.map(async(blob,k)=>{
         const pr=n>1?PROMPT+`\nATTENZIONE: questa immagine è la parte ${k+1} di ${n} (dall'alto) dello stesso foglio, tagliata in strisce. Se mancano le intestazioni, le colonne restano: Nominativo, LUN (inizio, fine), MAR, MER, GIO, VEN, SAB, DOM, TotSett. Ignora le righe tagliate a metà dal bordo. Se la data del lunedì non è visibile metti "dal":"".`:PROMPT;
-        let r;try{r=await askAI(parts[k],pr)}finally{stopTimer()}
-        if(r?.dal&&!dal)dal=r.dal;all.push(...toPeople(r,k));
-      }
+        try{const r=await askAI(blob,pr);done++;return{r,k}}catch(e){done++;return{e,k}}}));
+      const errs=res.filter(x=>x.e);if(errs.length===n){stopTimer();throw errs[0].e}
+      for(const x of res)if(x.r){if(x.r.dal&&!dal)dal=x.r.dal;all.push(...toPeople(x.r,x.k))}
       // dedupe: keep best per name
       const map=new Map();for(const p of all){const q=map.get(p.n);if(!q||off(p)<off(q))map.set(p.n,p)}
       let people=[...map.values()];
       // second pass on mismatches, per strip
       const bad=people.filter(p=>off(p)>0);
-      for(let k=0;k<n&&bad.length;k++){const bk=bad.filter(p=>p.k===k);if(!bk.length)continue;
-        startTimer(`Ricontrollo ${bk.length} righe (parte ${k+1}):`);
-        const list=bk.map(p=>`- ${p.n}: letto ${JSON.stringify(p.d)} (somma ${fh(sumMin(p))} h) ma TotSett ${p.tot}`).join('\n');
-        const pr=`Nella foto c'è un foglio turni settimanale (colonne: Nominativo, poi per ogni giorno LUN..DOM due celle inizio e fine, poi TotSett). Per queste righe la mia lettura non torna con il totale ore:\n${list}\nRileggi queste righe cella per cella con molta attenzione, seguendo la riga orizzontalmente e controllando in quale colonna di giorno cade ogni orario. "R" = riposo, "PIR" = permesso. La somma delle durate (turni notturni passano la mezzanotte) deve dare TotSett.\nRispondi SOLO con JSON: {"people":[{"name":"","section":"","days":[7 valori],"tot":"HH:MM"}]}`;
-        try{let r;try{r=await askAI(parts[k],pr)}finally{stopTimer()}
-          for(const c of toPeople(r,k)){const q=map.get(c.n);if(q&&off(c)<off(q)){c.s=c.s||q.s;map.set(c.n,c)}}}catch(e){}
+      if(bad.length){
+        startTimer(`Ricontrollo ${bad.length} righe:`);const ks=[...new Set(bad.map(p=>p.k))];done=0;tot=ks.length;
+        await Promise.all(ks.map(async k=>{const bk=bad.filter(p=>p.k===k);
+          const list=bk.map(p=>`- ${p.n}: letto ${JSON.stringify(p.d)} (somma ${fh(sumMin(p))} h) ma TotSett ${p.tot}`).join('\n');
+          const pr=`Nella foto c'è un foglio turni settimanale (colonne: Nominativo, poi per ogni giorno LUN..DOM due celle inizio e fine, poi TotSett). Per queste righe la mia lettura non torna con il totale ore:\n${list}\nRileggi queste righe cella per cella con molta attenzione, seguendo la riga orizzontalmente e controllando in quale colonna di giorno cade ogni orario. "R" = riposo, "PIR" = permesso. La somma delle durate (turni notturni passano la mezzanotte) deve dare TotSett.\nRispondi SOLO con JSON: {"people":[{"name":"","section":"","days":[7 valori],"tot":"HH:MM"}]}`;
+          try{const r=await askAI(parts[k],pr);for(const c of toPeople(r,k)){const q=map.get(c.n);if(q&&off(c)<off(q)){c.s=c.s||q.s;map.set(c.n,c)}}}catch(e){}done++}));
+        stopTimer();
       }
       people=[...map.values()];
       const start=resolveStart(dal);
@@ -391,12 +392,12 @@ async function askAI(blob,prompt=PROMPT){
         try{const out=await call(mm,tc);return out}
         catch(e){last=e;const m=String(e.message);
           if(e.status===400&&/think/i.test(m))continue;
-          if(busy(e)&&tries<2){tries++;startTimer(`Gemini è occupato, riprovo tra ${tries*8} s (${tries}/2):`);await wait(tries*8000);startTimer('Riprovo:');ti--;continue}
-          if(!e.status&&/load failed|failed to fetch|network/i.test(m)){netFail=true;startTimer('Riprovo con il modello veloce:');}
+          if(busy(e)&&tries<1){tries++;note='Gemini occupato, riprovo…';await wait(2500);ti--;continue}
+          if(!e.status&&/load failed|failed to fetch|network/i.test(m)){netFail=true;note='riprovo con il modello veloce…';}
           break}
       }
       if(last&&last.status&&!(last.status===404||busy(last)||/no longer available|not found|not supported/i.test(last.message)))break;
-      if(last&&busy(last))startTimer('Provo un altro modello Gemini:');
+      if(last&&busy(last))note='provo un altro modello Gemini…';
     }
     throw last||new Error('nessun modello disponibile');
   }
